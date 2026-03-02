@@ -1,0 +1,8 @@
+*.pem
+*.key
+.aws/credentials
+.aws/config
+*credentials*
+*.tfstate
+*.tfconfig
+.DS_Store
