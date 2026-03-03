@@ -12,18 +12,31 @@
 
 import os
 import boto3
+from botocore.exceptions import ClientError
 import json
 import logging
 
 # Initialize the EC2 and Route53 clients, assuming us-east-2 single region based on given info
-r53client = boto3.client('route53')
-ec2client = boto3.client('ec2', region_name='us-east-2')
+try:
+    r53client = boto3.client('route53')
+except ClientError as e:
+    print e.response['Error']['Message']
+    sys.exit(1)
+try:
+    ec2client = boto3.client('ec2', region_name='us-east-2')
+except ClientError as e:
+    print e.response['Error']['Message']
+    sys.exit(1)
 # Question: Do we get an EC2 autoscaling group, or just the tag name as our given info?
 # asgclient = boto3.client('autoscaling', region_name='us-east-2')
 
 # Env vars
 HostedZone = os.getenv('HOSTED_ZONEID')
 HostName = os.getenv('LB_HOSTNAME')
+
+# Logging
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
 # We'll probably run this as a Lambda, so define a lambda helper func here
 
