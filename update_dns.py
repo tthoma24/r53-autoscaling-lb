@@ -69,10 +69,20 @@ def lambda_handler(event, context):
         else:
             logger.info(f"Instance {instance_id} with name {instance_name} not in DNS mapping.")
 
-# Get active instances func:
-# Assuming we're not using the ASG but based on EC2 tag name:
-# Query the EC2 API, find internal IP of instances with sre-candidate in the Name tag
-# Add those to an array
+def get_instance_details(instance_id):
+    try:
+        response = ec2_client.describe_instances(InstanceIds=[instance_id])
+        instance = response['Reservations'][0]['Instances'][0]
+        instance_name = next(
+            (tag['Value'] for tag in instance.get('Tags', []) if tag['Key'] == 'Name'),
+            None
+        )
+        private_ip = instance.get('PrivateIpAddress')
+        return instance_name, private_ip
+    except Exception as e:
+        logger.error(f"Error getting details for instance {instance_id}: {e}")
+        return None, None
+
 
 # Route 53 update func:
 # ChangeRecordSet based on the list of active IPs
