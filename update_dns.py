@@ -83,6 +83,31 @@ def get_instance_details(instance_id):
         logger.error(f"Error getting details for instance {instance_id}: {e}")
         return None, None
 
+def get_healthy_asg_instances(asg_name, exclude_instance_id=None):
+    # Return the private IPs of InService EC2 instances in the Autoscaling group
+    # Exclude instances that are terminating
+    try:
+        response = asgclient.describe_auto_scaling_groups(AutoScalingGroupNames=[asg_name]
+        asg = response['AutoScalingGroups'][0]
+        instance_ids = [
+        member['instanceId']
+        for member in asg['Instances']
+        if member['LifecycleState'] == 'InService' and member['InstanceId'] != exclude_instance_id
+        if not instance_ids:
+        return []
+        ec2desc = ec2client.describe_instances(InstanceIds=instance_ids)
+        ips = [
+            inst['PrivateIpAddress']
+            for res in ec2desc['Reservations']
+            for inst in res['Instances']
+            if inst.get('PrivateIpAddress')
+        ]
+        return ips
+    except Exception as e:
+    logger.error(f"Error fetching IPs for ASG {asg_name}: {e}")
+    return []
+
+
 
 # Route 53 update func:
 # ChangeRecordSet based on the list of active IPs
