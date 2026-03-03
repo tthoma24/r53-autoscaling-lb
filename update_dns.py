@@ -127,7 +127,7 @@ def get_healthy_asg_instances(asg_name, exclude_instance_id=None):
 def update_route53_record(dns_name, ip_address, action):
     try:
         current_records = r53client.list_resource_record_sets(
-            HostedZoneId=HOSTED_ZONE_ID,
+            HostedZoneId=HostedZone,
             StartRecordName=dns_name,
             StartRecordType="A",
             MaxItems="1"
@@ -163,7 +163,7 @@ def update_route53_record(dns_name, ip_address, action):
         }
 
         r53client.change_resource_record_sets(
-            HostedZoneId=HOSTED_ZONE_ID,
+            HostedZoneId=HostedZone,
             ChangeBatch=change_batch
         )
         logger.info(f"Updated DNS record {dns_name} with IPs: {resource_records}")
@@ -185,7 +185,7 @@ def sync_route53_record(dns_name, ip_list):
             }],
         }
         r53client.change_resource_record_sets(
-            HostedZoneId=HOSTED_ZONE_ID,
+            HostedZoneId=HostedZone,
             ChangeBatch=change_batch
         )
         logger.info(f"Successfully synced DNS record {dns_name} with IPs: {ip_list}")
