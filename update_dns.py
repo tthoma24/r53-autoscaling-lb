@@ -42,7 +42,7 @@ except ClientError as e:
 # Env vars
 HostedZone = os.getenv('HOSTED_ZONEID')
 ASGtoDNS = json.loads(os.getenv('ASG_TO_DNS', '{}'))
-
+PlaceholderIP = 0.0.0.0
 # Logging
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -77,7 +77,7 @@ def lambda_handler(event, context):
         dns_name = ASGtoDNS[asg_name]
         if event_state == 'running' and private_ip:
                 update_route53_record(dns_name, private_ip, action="ADD")
-            elif state == 'shutting-down':
+        elif state == 'shutting-down':
                 # Since events are best-effort, check the full set of healthy IPs directly from the ASG
                 healthy_ips = get_all_healthy_asg_ips(asg_name, exclude_instance_id=instance_id)
                 sync_route53_record(dns_name, healthy_ips)
@@ -126,7 +126,7 @@ def get_healthy_asg_instances(asg_name, exclude_instance_id=None):
 
 def update_route53_record(dns_name, ip_address, action):
     try:
-        current_records = route53_client.list_resource_record_sets(
+        current_records = r53client.list_resource_record_sets(
             HostedZoneId=HOSTED_ZONE_ID,
             StartRecordName=dns_name,
             StartRecordType="A",
@@ -139,8 +139,8 @@ def update_route53_record(dns_name, ip_address, action):
             resource_records = [r['Value'] for r in record_set['ResourceRecords']]
 
         if action == "ADD":
-            if PLACEHOLDER_IP in resource_records:
-                resource_records.remove(PLACEHOLDER_IP)
+            if PlaceholderIP in resource_records:
+                resource_records.remove(PlaceholderIP)
             if ip_address not in resource_records:
                 resource_records.append(ip_address)
         elif action == "REMOVE":
@@ -148,7 +148,7 @@ def update_route53_record(dns_name, ip_address, action):
                 resource_records.remove(ip_address)
 
         if not resource_records:
-            resource_records = [PLACEHOLDER_IP]
+            resource_records = [PlaceholderIP]
 
         change_batch = {
             'Changes': [{
@@ -162,10 +162,32 @@ def update_route53_record(dns_name, ip_address, action):
             }],
         }
 
-        route53_client.change_resource_record_sets(
+        r53client.change_resource_record_sets(
             HostedZoneId=HOSTED_ZONE_ID,
             ChangeBatch=change_batch
         )
         logger.info(f"Updated DNS record {dns_name} with IPs: {resource_records}")
     except Exception as e:
         logger.error(f"Error updating DNS record {dns_name}: {e}")
+
+def sync_route53_record(dns_name, ip_list):
+    resource_records = ip_list if ip_list else [PlaceholderIP]
+    try:
+            change_batch = {
+            'Changes': [{
+                'Action': "UPSERT",
+                'ResourceRecordSet': {
+                    'Name': dns_name,
+                    'Type': 'A',
+                    'TTL': 60,
+                    'ResourceRecords': [{'Value': ip} for ip in ip_list],
+                },
+            }],
+        }
+        r53client.change_resource_record_sets(
+            HostedZoneId=HOSTED_ZONE_ID,
+            ChangeBatch=change_batch
+        )
+        logger.info(f"Successfully synced DNS record {dns_name} with IPs: {ip_list}")
+    except Exception as e:
+        logger.error(f"Error syncing DNS record {dns_name}: {e}")
