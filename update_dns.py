@@ -124,10 +124,48 @@ def get_healthy_asg_instances(asg_name, exclude_instance_id=None):
     logger.error(f"Error fetching IPs for ASG {asg_name}: {e}")
     return []
 
+def update_route53_record(dns_name, ip_address, action):
+    try:
+        current_records = route53_client.list_resource_record_sets(
+            HostedZoneId=HOSTED_ZONE_ID,
+            StartRecordName=dns_name,
+            StartRecordType="A",
+            MaxItems="1"
+        )
 
+        resource_records = []
+        if current_records['ResourceRecordSets']:
+            record_set = current_records['ResourceRecordSets'][0]
+            resource_records = [r['Value'] for r in record_set['ResourceRecords']]
 
-# Route 53 update func:
-# ChangeRecordSet based on the list of active IPs
+        if action == "ADD":
+            if PLACEHOLDER_IP in resource_records:
+                resource_records.remove(PLACEHOLDER_IP)
+            if ip_address not in resource_records:
+                resource_records.append(ip_address)
+        elif action == "REMOVE":
+            if ip_address in resource_records:
+                resource_records.remove(ip_address)
 
-# Print a response and some logging info
-# Error handling if the update can't be made, credentials, etc.
+        if not resource_records:
+            resource_records = [PLACEHOLDER_IP]
+
+        change_batch = {
+            'Changes': [{
+                'Action': "UPSERT",
+                'ResourceRecordSet': {
+                    'Name': dns_name,
+                    'Type': 'A',
+                    'TTL': 60,
+                    'ResourceRecords': [{'Value': ip} for ip in resource_records],
+                },
+            }],
+        }
+
+        route53_client.change_resource_record_sets(
+            HostedZoneId=HOSTED_ZONE_ID,
+            ChangeBatch=change_batch
+        )
+        logger.info(f"Updated DNS record {dns_name} with IPs: {resource_records}")
+    except Exception as e:
+        logger.error(f"Error updating DNS record {dns_name}: {e}")
