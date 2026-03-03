@@ -22,7 +22,7 @@ from botocore.exceptions import ClientError
 import json
 import logging
 
-# Initialize the EC2 and Route53 clients, assuming us-east-2 single region based on given info
+# Initialize the AWS API clients, assuming us-east-2 single region based on given info
 try:
     r53client = boto3.client('route53')
 except ClientError as e:
@@ -33,12 +33,16 @@ try:
 except ClientError as e:
     print e.response['Error']['Message']
     sys.exit(1)
-# Question: Do we get an EC2 autoscaling group, or just the tag name as our given info?
-# asgclient = boto3.client('autoscaling', region_name='us-east-2')
+try:
+    asgclient = boto3.client('autoscaling', region_name='us-east-2')
+except ClientError as e:
+    print e.response['Error']['Message']
+    sys.exit(1)
 
 # Env vars
 HostedZone = os.getenv('HOSTED_ZONEID')
 HostName = os.getenv('LB_HOSTNAME')
+instance_name_to_dns = json.loads(os.getenv('INSTANCE_TO_DNS', '{}'))
 
 # Logging
 logger = logging.getLogger()
