@@ -26,18 +26,18 @@ import logging
 try:
     r53client = boto3.client('route53')
 except ClientError as e:
-    print e.response['Error']['Message']
-    sys.exit(1)
+    logger.error(f"Failed to initalize Boto Route53 Client: {e}")
+    raise
 try:
     ec2client = boto3.client('ec2', region_name='us-east-2')
 except ClientError as e:
-    print e.response['Error']['Message']
-    sys.exit(1)
+    logger.error(f"Failed to initalize Boto EC2 Client: {e}")
+    raise
 try:
     asgclient = boto3.client('autoscaling', region_name='us-east-2')
 except ClientError as e:
-    print e.response['Error']['Message']
-    sys.exit(1)
+    logger.error(f"Failed to initalize Boto AutoScaling Client: {e}")
+    raise
 
 # Env vars
 HostedZone = os.getenv('HOSTED_ZONEID')
