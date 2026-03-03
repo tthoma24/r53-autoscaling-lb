@@ -87,14 +87,14 @@ def lambda_handler(event, context):
 
 def get_instance_details(instance_id):
     try:
-        response = ec2_client.describe_instances(InstanceIds=[instance_id])
+        response = ec2client.describe_instances(InstanceIds=[instance_id])
         instance = response['Reservations'][0]['Instances'][0]
-        instance_name = next(
-            (tag['Value'] for tag in instance.get('Tags', []) if tag['Key'] == 'Name'),
+        asg_name = next(
+            (tag['Value'] for tag in instance.get('Tags', []) if tag['Key'] == 'aws:autoscaling:groupName'),
             None
         )
         private_ip = instance.get('PrivateIpAddress')
-        return instance_name, private_ip
+        return asg_name, private_ip
     except Exception as e:
         logger.error(f"Error getting details for instance {instance_id}: {e}")
         return None, None
