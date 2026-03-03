@@ -1,14 +1,20 @@
 #! /usr/bin/env python3
 
-# Problem description: We have a need to load balance UDP traffic, but the infrastructure automation software we use
-# to create load balancers doesn't support creating a UDP loadbalancer yet. We decided the best method to solve our
-# problem was to create a DNS entry in Route53 and have the clients choose one of several IP addresses from that DNS
-# record, and send traffic directly to the chosen instance. The instances are in an autoscaling group, and all have
-# the same tag. Since this is an autoscaling group, and instances can come and go, we'll be running this script every
-# time an autoscaling event happens, and/or on a schedule.
+'''
+Problem description: We have a need to load balance UDP traffic, but the infrastructure automation software we use
+to create load balancers doesn't support creating a UDP loadbalancer yet. We decided the best method to solve our
+problem was to create a DNS entry in Route53 and have the clients choose one of several IP addresses from that DNS
+record, and send traffic directly to the chosen instance. The instances are in an autoscaling group, and all have
+the same tag. Since this is an autoscaling group, and instances can come and go, we'll be running this script every
+time an autoscaling event happens, and/or on a schedule.
 
-# We'd like you to write something that automatically queries the EC2 API, finds the IP address of the instances that
-# have 'sre-candidate' in the Name tag, and pushes those IPs to the Route53 Zone provided. The DNS name should be 'udp.$[domain_name].
+We'd like you to write something that automatically queries the EC2 API, finds the IP address of the instances that
+have 'sre-candidate' in the Name tag, and pushes those IPs to the Route53 Zone provided. The DNS name should be 'udp.$[domain_name].
+'''
+
+# Code Source: https://medium.com/@darneledwards/automating-dns-updates-in-aws-route-53-for-auto-scaling-groups-dc2473de04d3
+# Code Source: https://blog.miyuru.lk/route53-autoscaling-lambda-ddns/
+# AWS autoscale docs: https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-event-reference.html
 
 import os
 import boto3
@@ -38,7 +44,26 @@ HostName = os.getenv('LB_HOSTNAME')
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-# We'll probably run this as a Lambda, so define a lambda helper func here
+def lambda_handler(event, context):
+    detail = event.get('detail', {})
+    instance_id = detail.get('instance-id')
+    state = detail.get('state')
+
+    if not instance_id or not state:
+        logger.error("Missing required fields in event detail.")
+        return
+
+    if state in ['running', 'shutting-down']:
+        instance_name, private_ip = get_instance_details(instance_id)
+
+        if instance_name in instance_name_to_dns:
+            dns_name = instance_name_to_dns[instance_name]
+            if state == 'running' and private_ip:
+                update_route53_record(dns_name, private_ip, action="ADD")
+            elif state == 'shutting-down':
+                update_route53_record(dns_name, private_ip, action="REMOVE")
+        else:
+            logger.info(f"Instance {instance_id} with name {instance_name} not in DNS mapping.")
 
 # Get active instances func:
 # Assuming we're not using the ASG but based on EC2 tag name:
