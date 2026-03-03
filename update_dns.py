@@ -41,8 +41,7 @@ except ClientError as e:
 
 # Env vars
 HostedZone = os.getenv('HOSTED_ZONEID')
-HostName = os.getenv('LB_HOSTNAME')
-instance_name_to_dns = json.loads(os.getenv('INSTANCE_TO_DNS', '{}'))
+ASGtoDNS = json.loads(os.getenv('ASG_TO_DNS', '{}'))
 
 # Logging
 logger = logging.getLogger()
@@ -51,23 +50,40 @@ logger.setLevel(logging.INFO)
 def lambda_handler(event, context):
     detail = event.get('detail', {})
     instance_id = detail.get('instance-id')
-    state = detail.get('state')
+    # Look for both an EC2 instance state and a ASG Lifecycle Transition message
+    state = detail.get('state') or detail.get('LifecycleTransition', '')
 
     if not instance_id or not state:
         logger.error("Missing required fields in event detail.")
         return
 
+    # Lifecycle Events have a different state message, set asg_state to account for this
+    # https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-event-reference.html
+    if 'autoscaling:EC2_INSTANCE_LAUNCHING' in state:
+        event_state = 'running'
+    elif 'autoscaling:EC2_INSTANCE_TERMINATING' in state:
+        event_state = 'shutting-down'
     if state in ['running', 'shutting-down']:
-        instance_name, private_ip = get_instance_details(instance_id)
+        event_state = state
+    else:
+        logger.info(f"Ignoring unknown state: {state}")
+        return
 
-        if instance_name in instance_name_to_dns:
-            dns_name = instance_name_to_dns[instance_name]
-            if state == 'running' and private_ip:
+    asg_name, private_ip = get_instance_details(instance_id)
+    if asg_name not in ASGtoDNS:
+        logger.info(f"ASG {asg_name} not in DNS mapping. Skipping.")
+        return
+    if asg_name in ASGtoDNS:
+        dns_name = ASGtoDNS[asg_name]
+        if event_state == 'running' and private_ip:
                 update_route53_record(dns_name, private_ip, action="ADD")
             elif state == 'shutting-down':
-                update_route53_record(dns_name, private_ip, action="REMOVE")
+                # Since events are best-effort, check the full set of healthy IPs directly from the ASG
+                healthy_ips = get_all_healthy_asg_ips(asg_name, exclude_instance_id=instance_id)
+                sync_route53_record(dns_name, healthy_ips)
         else:
-            logger.info(f"Instance {instance_id} with name {instance_name} not in DNS mapping.")
+            logger.info(f"Could not determine ASG for instance {instance_id}. Skipping...")
+            return
 
 def get_instance_details(instance_id):
     try:
