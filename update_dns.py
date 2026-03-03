@@ -90,11 +90,12 @@ def get_healthy_asg_instances(asg_name, exclude_instance_id=None):
         response = asgclient.describe_auto_scaling_groups(AutoScalingGroupNames=[asg_name]
         asg = response['AutoScalingGroups'][0]
         instance_ids = [
-        member['instanceId']
-        for member in asg['Instances']
-        if member['LifecycleState'] == 'InService' and member['InstanceId'] != exclude_instance_id
+            member['instanceId']
+            for member in asg['Instances']
+            if member['LifecycleState'] == 'InService' and member['InstanceId'] != exclude_instance_id
+        ]
         if not instance_ids:
-        return []
+            return []
         ec2desc = ec2client.describe_instances(InstanceIds=instance_ids)
         ips = [
             inst['PrivateIpAddress']
