@@ -60,7 +60,7 @@ resource "aws_lambda_function" "update_asg_dns" {
   role          = aws_iam_role.lambda_exec_role.arn
   handler       = "update_asg_dns.lambda_handler"
   runtime       = "python3.14"
-  filename      = data.archive_file.lambda_zip.ouput_path
+  filename      = data.archive_file.lambda_zip.output_path
   timeout       = 600
 
   environment {
