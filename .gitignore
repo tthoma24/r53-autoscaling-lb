@@ -3,6 +3,8 @@
 .aws/credentials
 .aws/config
 *credentials*
+.terraform
+*.lock.hcl
 *.tfstate
 *.tfconfig
 *.tfvars
