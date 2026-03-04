@@ -5,6 +5,7 @@
 *credentials*
 *.tfstate
 *.tfconfig
+*.tfvars
 .DS_Store
 *~
 \#*
