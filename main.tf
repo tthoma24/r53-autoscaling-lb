@@ -96,7 +96,7 @@ resource "aws_cloudwatch_event_rule" "autoscaling_lifecycle_transition_rule" {
 }
 
 resource "aws_cloudwatch_event_target" "ec2_lambda_target" {
-  rule      = aws_cloudwatch_event_rule.ec2_rule.name
+  rule      = aws_cloudwatch_event_rule.ec2_state_change_rule.name
   target_id = "ec2_lambda_target"
   arn       = aws_lambda_function.update_asg_dns.arn
 }
