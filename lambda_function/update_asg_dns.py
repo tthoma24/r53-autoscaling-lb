@@ -87,13 +87,14 @@ def lambda_handler(event, context):
             return
 
 def get_instance_details(instance_id):
-    """Get private IP of new instances scaling out"""
+    """Get private IP of new instances scaling out
+    Use the Name tag rather than the autoscaling tag based on given info"""
     try:
         response = ec2client.describe_instances(InstanceIds=[instance_id])
         instance = response['Reservations'][0]['Instances'][0]
         asg_name = next(
             (tag['Value'] for tag in instance.get(
-                'Tags', []) if tag['Key'] == 'aws:autoscaling:groupName'),
+                'Tags', []) if tag['Key'] == 'Name'),
             None
         )
         private_ip = instance.get('PrivateIpAddress')
